@@ -9,6 +9,9 @@ class GroundConstants {
 	protected static final double MAX_HEIGHT = 2800;
 	protected static final double MIN_FLOOR = 150;		//le sol ne peut pas être creusé plus bas
 	protected static final double PAD_HEIGHT = 1300;	//hauteur des plateformes de départ des tanks
+	//Éboulement : écart max. de hauteur entre deux colonnes voisines (doit rester < MAX_STEP * X_RECT / SPEED = 240
+	//pour qu'un tank puisse toujours remonter d'un cratère profond)
+	protected static final double REPOSE = 180;
 
 	//COLORS
 	protected static final Color DARK_GREEN_COLOR = new Color(0,100,0);
@@ -84,6 +87,24 @@ public class Ground {
 					heights[i] = Math.max(lowest, GroundConstants.MIN_FLOOR);
 				}
 			}
+		}
+		relax();
+	}
+
+	//Éboulement : les parois trop raides glissent vers le fond (matière conservée), un tank ne reste jamais piégé
+	protected static void relax() {
+		for (int pass = 0; pass < 1000; pass++) {
+			boolean moved = false;
+			for (int i = 0; i < numberOfRect - 1; i++) {
+				double d = heights[i] - heights[i + 1];
+				if (Math.abs(d) > GroundConstants.REPOSE) {
+					double t = (Math.abs(d) - GroundConstants.REPOSE) / 2;
+					heights[i] -= Math.signum(d) * t;
+					heights[i + 1] += Math.signum(d) * t;
+					moved = true;
+				}
+			}
+			if (!moved) break;
 		}
 	}
 

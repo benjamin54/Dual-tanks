@@ -39,5 +39,9 @@ La fenêtre doit avoir le focus clavier : cliquez dessus une fois.
 - **Barrage** : salve de 3 obus en éventail, 1 dégât chacun, 2 par partie.
 - **Missile vertical** : monte, se place au-dessus de l'adversaire puis plonge (3 dégâts, 1 par partie). Un trait orange annonce l'impact : on peut l'esquiver.
 - **Mine** : posée au sol (visible des deux joueurs), 2 dégâts quand l'adversaire passe dessus (2 par partie). Elle ne blesse pas son propriétaire.
-- Chaque explosion **creuse un cratère** dans le terrain ; les tanks tombent dans les trous et ne franchissent pas les marches trop hautes.
+- Chaque explosion **creuse un cratère** dans le terrain ; les tanks tombent dans les trous et ne franchissent pas les marches trop hautes. Les parois de cratère trop raides **s'éboulent** (pente limitée à 180 entre deux colonnes) : un tank n'est jamais piégé au fond d'un trou.
 - Le terrain est généré au hasard à chaque partie, avec deux plateformes de départ à la même hauteur.
+
+## Simulation d'équilibrage
+
+`node tools/sim_run.js 300` rejoue 300 parties IA contre IA (le vrai script de `web/index.html`, sans navigateur) et affiche taux de victoire J1/J2, durée, efficacité des armes et tanks bloqués.
