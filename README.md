@@ -3,7 +3,13 @@
 Jeu d'artillerie 2D à deux joueurs sur le même clavier (Java + StdDraw).
 Détruisez le tank adverse avant qu'il ne détruise le vôtre : chaque joueur a 10 vies.
 
-## Lancer le jeu
+## Jouer dans le navigateur (sans rien installer)
+
+Une version HTML5 du jeu, avec les mêmes règles et un mode **1 joueur contre l'ordinateur**, est dans `Dual tanks/web/`.
+Ouvrez `Dual tanks/web/index.html` dans un navigateur (double-clic), puis cliquez sur la fenêtre pour lui donner le focus clavier.
+Elle charge les images depuis `Dual tanks/src/`.
+
+## Lancer la version Java
 
 Prérequis : un JDK 8 ou plus récent.
 
