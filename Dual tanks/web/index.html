@@ -424,12 +424,13 @@ class AI {
 }
 
 // ---------------------------------------------------------------- état du jeu
-const game = { state: 'loading', mode: 2, tanks: [], obus: [], missiles: [], mines: [], craters: [],
+const SUDDEN = { START: 3000, EVERY: 200 };   // mort subite : après 60 s, chaque tank perd 1 PV toutes les 4 s
+const game = { state: 'loading', mode: 2, frames: 0, level: 'normal', tanks: [], obus: [], missiles: [], mines: [], craters: [],
   over: false, countdown: 0, flash: 0, flashColor: [255, 255, 255], endTimer: 0, paused: false, message: '' };
 
 function startGame(mode, level) {
   game.mode = mode; game.obus = []; game.missiles = []; game.mines = []; game.craters = [];
-  game.over = false; game.flash = 0; game.paused = false;
+  game.over = false; game.flash = 0; game.paused = false; game.frames = 0; game.level = level || 'normal';
   Ground.generate();
   game.tanks = [new Tank(TANK.X, 0), new Tank(TANK.X + TANK.DIST, 1)];
   if (mode <= 1) game.tanks[1].ai = new AI(game.tanks[1], level);
@@ -457,6 +458,13 @@ function updatePlay() {
   stepList(game.obus); stepList(game.missiles); stepList(game.mines);
   for (let i = game.craters.length - 1; i >= 0; i--) if (--game.craters[i].ttl <= 0) game.craters.splice(i, 1);
   if (game.flash > 0) game.flash--;
+  if (!game.over) {
+    game.frames++;
+    if (game.frames >= SUDDEN.START && (game.frames - SUDDEN.START) % SUDDEN.EVERY === 0) {
+      for (const t of game.tanks) if (t.life > 0) t.life--;
+      game.flash = 12; game.flashColor = [255, 60, 0];
+    }
+  }
   if (!game.over && game.tanks.some(function (t) { return t.life < 1; })) { game.over = true; game.countdown = 75; }
   if (game.over && --game.countdown <= 0) {
     game.message = 'Égalité !';
@@ -474,6 +482,9 @@ const BTN = {
   back: area([30, 25, 75, 65], [900, 502]), two: area([384, 159, 216, 78], [1010, 563])
 };
 BTN.solo = { x0: 3800, y0: 3700, x1: 6200, y1: 4700 };
+const LEVELS = [{ id: 'easy', label: 'Facile', key: 'Digit1', y: 6200 }, { id: 'normal', label: 'Normal', key: 'Digit2', y: 4800 },
+                { id: 'hard', label: 'Difficile', key: 'Digit3', y: 3400 }];
+LEVELS.forEach(function (l) { l.box = { x0: 3600, y0: l.y - 500, x1: 6400, y1: l.y + 500 }; });
 function inside(a) { return a.x0 < mouseX && mouseX < a.x1 && a.y0 < mouseY && mouseY < a.y1; }
 function hoverBox(a) {
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
@@ -490,8 +501,11 @@ function updateMenus() {
     if ((c && inside(BTN.back)) || escapeEdge) game.state = 'menu';
   } else if (game.state === 'ready') {
     if (c && inside(BTN.two)) startGame(2);
-    else if (c && inside(BTN.solo)) startGame(1);
+    else if (c && inside(BTN.solo)) game.state = 'level';
     else if (escapeEdge) game.state = 'menu';
+  } else if (game.state === 'level') {
+    for (const l of LEVELS) if ((c && inside(l.box)) || tapped.has('c:' + l.key) || tapped.has('c:' + l.key.replace('Digit', 'Numpad'))) { startGame(1, l.id); return; }
+    if (escapeEdge) game.state = 'ready';
   }
 }
 
@@ -513,6 +527,15 @@ function renderMenus() {
     text('1 joueur', 5000, 4300, 17, '#fff', false);
     text('contre l’ordinateur', 5000, 3950, 13, '#fff', false);
     if (inside(BTN.two)) hoverBox(BTN.two); else if (inside(BTN.solo)) hoverBox(BTN.solo);
+  } else if (game.state === 'level') {
+    ctx.fillStyle = '#1b2433'; ctx.fillRect(0, 0, W, H);
+    text('Niveau de l’ordinateur', 5000, 8000, 24, '#fff', true);
+    LEVELS.forEach(function (l, i) {
+      ctx.fillStyle = 'rgb(128,128,128)'; rect(5000, l.y, 1400, 500);
+      text((i + 1) + ' · ' + l.label, 5000, l.y - 100, 17, '#fff', false);
+      if (inside(l.box)) hoverBox(l.box);
+    });
+    text('Échap : retour', 5000, 1800, 12, '#9ab', false);
   }
 }
 
@@ -528,6 +551,10 @@ function renderPlay() {
   for (const t of game.tanks) t.drawHud();
   if (game.flash > 0) {
     const f = game.flashColor; ctx.fillStyle = 'rgba(' + f[0] + ',' + f[1] + ',' + f[2] + ',0.27)'; ctx.fillRect(0, 0, W, H);
+  }
+  if (!game.over) {
+    if (game.frames >= SUDDEN.START) text('MORT SUBITE', 5000, 9300, 20, '#f33', true);
+    else if (game.frames >= SUDDEN.START - 500) text('Mort subite dans ' + Math.ceil((SUDDEN.START - game.frames) / 50) + ' s', 5000, 9300, 13, '#fff', false);
   }
   if (game.paused) { ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, W, H); text('PAUSE', 5000, 5000, 36, '#fff', true); }
 }
@@ -566,7 +593,7 @@ function frame(now) {
 
 // pour les tests automatiques
 window.__dualTanks = { game: game, startGame: startGame, update: update, render: render, Ground: Ground, GROUND: GROUND,
-  TANK: TANK, OBUS: OBUS, CANNON: CANNON, AI_LEVELS: AI_LEVELS, Tank: Tank, Crater: Crater };
+  TANK: TANK, OBUS: OBUS, CANNON: CANNON, AI_LEVELS: AI_LEVELS, SUDDEN: SUDDEN, Tank: Tank, Crater: Crater };
 
 loadImages().then(function () { game.state = 'menu'; });
 requestAnimationFrame(frame);

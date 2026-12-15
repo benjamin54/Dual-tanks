@@ -40,6 +40,7 @@ La fenêtre doit avoir le focus clavier : cliquez dessus une fois.
 - **Missile vertical** : monte, se place au-dessus de l'adversaire puis plonge (3 dégâts, 1 par partie). Un trait orange annonce l'impact : on peut l'esquiver.
 - **Mine** : posée au sol (visible des deux joueurs), 2 dégâts quand l'adversaire passe dessus (2 par partie). Elle ne blesse pas son propriétaire.
 - Chaque explosion **creuse un cratère** dans le terrain ; les tanks tombent dans les trous et ne franchissent pas les marches trop hautes. Les parois de cratère trop raides **s'éboulent** (pente limitée à 180 entre deux colonnes) : un tank n'est jamais piégé au fond d'un trou.
+- **Mort subite** : après 60 s, chaque tank perd 1 PV toutes les 4 s (à PV égaux : match nul), donc plus de partie sans fin. Version navigateur : choix du niveau de l'ordinateur (Facile / Normal / Difficile, ou touches 1-2-3).
 - Le terrain est généré au hasard à chaque partie, avec deux plateformes de départ à la même hauteur.
 
 ## Simulation d'équilibrage

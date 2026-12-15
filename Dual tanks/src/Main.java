@@ -48,6 +48,11 @@ public class Main {
 	protected static int endCountdown = 0;	//images restantes avant l'écran du gagnant
 	protected static int flashFrames = 0;	//flash de couleur quand un joueur est touché
 	protected static Color flashColor = Color.WHITE;
+	//Mort subite : après SUDDEN_START images (60 s), chaque tank perd 1 PV toutes les SUDDEN_EVERY images (4 s)
+	//=> plus de partie sans fin ; à égalité de PV, c'est un match nul
+	protected static final int SUDDEN_START = 3000;
+	protected static final int SUDDEN_EVERY = 200;
+	protected static int gameFrames = 0;
 
 	//GETTERS DES LISTES
 	public static List<Obus> getListObus() {
@@ -140,6 +145,16 @@ public class Main {
 		controlMissiles(); //missiles : déplacement, collisions
 		controlMines();    //mines : collisions
 		controlCraters();  //explosions en cours
+		if (!endOfGame) {
+			gameFrames++;
+			if (gameFrames >= SUDDEN_START && (gameFrames - SUDDEN_START) % SUDDEN_EVERY == 0) {
+				for (Tank t : myTank) {
+					if (t.life > 0) t.life--;
+				}
+				flashFrames = 12;
+				flashColor = Color.ORANGE;
+			}
+		}
 	}
 
 	protected static void render() {
@@ -163,6 +178,11 @@ public class Main {
 		for (Tank t : myTank) {
 			t.barre();
 			t.controlLife();
+		}
+		if (!endOfGame && gameFrames >= SUDDEN_START - 500) {
+			StdDraw.setPenColor(gameFrames >= SUDDEN_START ? Color.RED : Color.WHITE);
+			StdDraw.text(Constants.X_MAX / 2, 9300, gameFrames >= SUDDEN_START ? "MORT SUBITE"
+					: "Mort subite dans " + (int) Math.ceil((SUDDEN_START - gameFrames) / 50.0) + " s");
 		}
 		if (flashFrames > 0) { // flash de la couleur du joueur touché
 			StdDraw.setPenColor(new Color(flashColor.getRed(), flashColor.getGreen(), flashColor.getBlue(), 70));
@@ -262,6 +282,7 @@ public class Main {
 		flashFrames = 0;
 		endOfGame = false;
 		endCountdown = 0;
+		gameFrames = 0;
 	}
 
 }
