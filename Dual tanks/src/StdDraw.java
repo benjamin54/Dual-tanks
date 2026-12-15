@@ -170,9 +170,17 @@
 	        init();
 	    }
 
+	    /**
+	     * Set the title of the window.
+	     * @param title the title
+	     */
+	    public static void setTitle(String title) {
+	        frame.setTitle(title);
+	    }
+
 	    // init
 	    private static void init() {
-	        if (frame != null) frame.setVisible(false);
+	        if (frame != null) frame.dispose();
 	        frame = new JFrame();
 	        offscreenImage = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
 	        onscreenImage  = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
@@ -202,6 +210,12 @@
 
 	        frame.setContentPane(draw);
 	        frame.addKeyListener(std);    // JLabel cannot get keyboard focus
+	        frame.addWindowFocusListener(new java.awt.event.WindowAdapter() {
+	            public void windowLostFocus(java.awt.event.WindowEvent e) {
+	                synchronized (keyLock) { keysDown.clear(); }
+	                synchronized (mouseLock) { mousePressed = false; }
+	            }
+	        });
 	        frame.setResizable(false);
 	        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);            // closes all windows
 	        // frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);      // closes only current window
@@ -641,28 +655,38 @@
 	    *  Drawing images.
 	    *************************************************************************/
 
+	    // cache of already loaded images (avoids reloading the file on every frame)
+	    private static final java.util.HashMap<String, Image> imageCache = new java.util.HashMap<String, Image>();
+
 	    // get an image from the given filename
 	    private static Image getImage(String filename) {
 
-	        // to read from file
+	        Image cached = imageCache.get(filename);
+	        if (cached != null) return cached;
+
+	        // to read from file (as given, then from the src/ folder)
 	        ImageIcon icon = new ImageIcon(filename);
+	        if (icon.getImageLoadStatus() != MediaTracker.COMPLETE)
+	            icon = new ImageIcon("src/" + filename);
 
 	        // try to read from URL
-	        if ((icon == null) || (icon.getImageLoadStatus() != MediaTracker.COMPLETE)) {
+	        if (icon.getImageLoadStatus() != MediaTracker.COMPLETE) {
 	            try {
 	                URL url = new URL(filename);
 	                icon = new ImageIcon(url);
 	            } catch (Exception e) { /* not a url */ }
 	        }
 
-	        // in case file is inside a .jar
-	        if ((icon == null) || (icon.getImageLoadStatus() != MediaTracker.COMPLETE)) {
-	            URL url = StdDraw.class.getResource(filename);
+	        // in case file is inside a .jar / on the classpath
+	        if (icon.getImageLoadStatus() != MediaTracker.COMPLETE) {
+	            URL url = StdDraw.class.getResource("/" + filename);
 	            if (url == null) throw new IllegalArgumentException("image " + filename + " not found");
 	            icon = new ImageIcon(url);
 	        }
 
-	        return icon.getImage();
+	        Image image = icon.getImage();
+	        imageCache.put(filename, image);
+	        return image;
 	    }
 
 	    /**

@@ -1,86 +1,99 @@
-
-
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.event.KeyEvent;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
 class TankConstants {
-	
-	public static final HashMap<String, Integer> FIRST_PLAYER_CONTROLS = new HashMap<String, Integer>();
-	public static final HashMap<String, Integer> SECOND_PLAYER_CONTROLS = new HashMap<String, Integer>();
-	public static final HashMap<String, Integer>[] PLAYERS_CONTROLS = new HashMap[2];
+
+	//Touches : chaque action peut avoir plusieurs touches (clavier AZERTY pour le joueur 2)
+	public static final HashMap<String, int[]> FIRST_PLAYER_CONTROLS = new HashMap<String, int[]>();
+	public static final HashMap<String, int[]> SECOND_PLAYER_CONTROLS = new HashMap<String, int[]>();
+	public static final List<HashMap<String, int[]>> PLAYERS_CONTROLS = new java.util.ArrayList<HashMap<String, int[]>>();
 	static {
 		//FIRST PLAYER CONTROLS
-		FIRST_PLAYER_CONTROLS.put("right",KeyEvent.VK_RIGHT);
-		FIRST_PLAYER_CONTROLS.put("left",KeyEvent.VK_LEFT);
-		FIRST_PLAYER_CONTROLS.put("missile",KeyEvent.VK_NUMPAD2);
-		FIRST_PLAYER_CONTROLS.put("down",KeyEvent.VK_NUMPAD1);
-		FIRST_PLAYER_CONTROLS.put("Obus",KeyEvent.VK_SPACE);
-		FIRST_PLAYER_CONTROLS.put("mine",KeyEvent.VK_NUMPAD3);
-		
-		//SECOND PLAYER CONTROLS
-		SECOND_PLAYER_CONTROLS.put("right", KeyEvent.VK_F);
-		SECOND_PLAYER_CONTROLS.put("left", KeyEvent.VK_S);
-		SECOND_PLAYER_CONTROLS.put("missile", KeyEvent.VK_Z);
-		SECOND_PLAYER_CONTROLS.put("down", KeyEvent.VK_W);
-		SECOND_PLAYER_CONTROLS.put("mine", KeyEvent.VK_A);
-		SECOND_PLAYER_CONTROLS.put("Obus", KeyEvent.VK_Q);
+		FIRST_PLAYER_CONTROLS.put("right", new int[]{KeyEvent.VK_RIGHT});
+		FIRST_PLAYER_CONTROLS.put("left", new int[]{KeyEvent.VK_LEFT});
+		FIRST_PLAYER_CONTROLS.put("up", new int[]{KeyEvent.VK_UP});			//relÃ¨ve le canon
+		FIRST_PLAYER_CONTROLS.put("down", new int[]{KeyEvent.VK_DOWN});		//abaisse le canon
+		FIRST_PLAYER_CONTROLS.put("Obus", new int[]{KeyEvent.VK_SPACE});
+		FIRST_PLAYER_CONTROLS.put("barrage", new int[]{KeyEvent.VK_NUMPAD1, KeyEvent.VK_1, KeyEvent.VK_AMPERSAND});
+		FIRST_PLAYER_CONTROLS.put("missile", new int[]{KeyEvent.VK_NUMPAD2, KeyEvent.VK_2});
+		FIRST_PLAYER_CONTROLS.put("mine", new int[]{KeyEvent.VK_NUMPAD3, KeyEvent.VK_3, KeyEvent.VK_QUOTEDBL});
 
-		PLAYERS_CONTROLS[0] = FIRST_PLAYER_CONTROLS;
-		PLAYERS_CONTROLS[1] = SECOND_PLAYER_CONTROLS;
+		//SECOND PLAYER CONTROLS
+		SECOND_PLAYER_CONTROLS.put("right", new int[]{KeyEvent.VK_F});
+		SECOND_PLAYER_CONTROLS.put("left", new int[]{KeyEvent.VK_S});
+		SECOND_PLAYER_CONTROLS.put("up", new int[]{KeyEvent.VK_E});
+		SECOND_PLAYER_CONTROLS.put("down", new int[]{KeyEvent.VK_D});
+		SECOND_PLAYER_CONTROLS.put("Obus", new int[]{KeyEvent.VK_Q});
+		SECOND_PLAYER_CONTROLS.put("barrage", new int[]{KeyEvent.VK_W});
+		SECOND_PLAYER_CONTROLS.put("missile", new int[]{KeyEvent.VK_Z});
+		SECOND_PLAYER_CONTROLS.put("mine", new int[]{KeyEvent.VK_A});
+
+		PLAYERS_CONTROLS.add(FIRST_PLAYER_CONTROLS);
+		PLAYERS_CONTROLS.add(SECOND_PLAYER_CONTROLS);
 	}
-	
+
 	//RECT Tank
 	public static final double X_Tank = 1400;
 	public static final double Y_Tank = 1500;
 	public static final double DISTANCE_Tank = 7600;
+	public static final double SPEED_Tank = 40;			//dÃ©placement par image
+	public static final double SIZE_Tank = 700;			//taille du dessin
+	public static final double OFFSET_Tank = 340;		//hauteur du centre du tank au-dessus du sol
+	public static final double MAX_STEP = 160;			//marche maximale que le tank peut franchir
 	public static final double SPACE_MINE_Obus = 500;
 	public static final int AMOUNT_OF_LIFE = 10;
 	public static final int STOCK_MINE = 2;
 	public static final int STOCK_MISSILES = 1;
-	
+	public static final int STOCK_BARRAGE = 2;
+	public static final int RELOAD_Obus = 30;			//images entre deux obus
+	public static final int RELOAD_Barrage = 60;
+
 	//Tank COLORS
 	protected static final Color COLOR_FIRST_Tank = new Color(0,0,255);//bleu
 	protected static final Color COLOR_SECOND_Tank = new Color(255,0,0);//rouge
 	protected static final Color[] Tank_COLORS = {COLOR_FIRST_Tank,COLOR_SECOND_Tank};
+
+	//HUD
+	protected static final double HUD_WIDTH = 3400;
+	protected static final double HUD_HEIGHT = 950;
+	protected static final double HUD_MARGIN = 200;
 }
 
 public class Tank {
-	
-	//GLOBAL LIST
-	public static List<Tank> myTank = new ArrayList<Tank>();
-	public static List<Obus> myObus = new ArrayList<Obus>();
-	public static List<Ground> myRectangle = new ArrayList<Ground>();
-	public static List<Obus> myMines =new ArrayList<Obus>();
-	public static List<Obus> myMissiles = new ArrayList<Obus>();
-	public static List<Cannon> myCannon =new ArrayList<Cannon>();
-	
+
 	//CLASS PROPERTIES
 	protected double x;
 	protected double y;
+	protected double fallSpeed;
 	protected int id;
 	protected int stockMine;
 	protected int stockMissile;
+	protected int stockBarrage;
 	protected int life;
+	protected int reload;
 	protected boolean isMined;
 	protected boolean isObusd;
 	protected boolean isMissiled;
-	
+	protected boolean isBarraged;
+	protected Cannon cannon;
 
 	//CLASS INITIALIZER
-	Tank(double px, double py,int pId) { 
+	Tank(double px, double py,int pId) {
 		this.x = px;
-		this.y = py;
 		this.id = pId;
 		this.life = TankConstants.AMOUNT_OF_LIFE;
 		this.stockMine = TankConstants.STOCK_MINE;
 		this.stockMissile=TankConstants.STOCK_MISSILES;
+		this.stockBarrage=TankConstants.STOCK_BARRAGE;
 		this.isMined = false;
 		this.isObusd = false;
 		this.isMissiled = false;
+		this.isBarraged = false;
+		this.cannon = new Cannon(this);
+		this.y = groundLevel(); //posÃ© sur le terrain dÃ¨s le dÃ©part
 	}
 
 	//GETTERS
@@ -92,44 +105,34 @@ public class Tank {
 		return y;
 	}
 
-	public int getLife() { // retourne le nombre de vie 
+	public int getLife() { // retourne le nombre de vie
 		return life;
 	}
 
 	public int getId() { // retourne l'ID
 		return id;
 	}
-	
-	public boolean getIsMined() { // retourne vrai si le tank lâche une mine, faux sinon
+
+	public Cannon getCannon() {
+		return cannon;
+	}
+
+	public boolean getIsMined() { // retourne vrai si le tank lÃ¢che une mine, faux sinon
 		return isMined;
 	}
-	
+
 	public boolean getIsObusd() { // retourne vrai si le tank tire un Obus, faux sinon
 		return isObusd;
 	}
 	public boolean getIsMissiled() { // retourne vrai si le tank tire un missile vertical, faux sinon
 		return isMissiled;
 	}
-	
+
 	//SETTERS
-	public void setLife() { // retire une vie
-		myTank = Main.getListTank();
-		life = getLife() - 1;
-		StdDraw.clear(Constants.ACTIONS_COLOR[this.id]);
-	}
-	
-	public void setX(double dead) { // permet un changement de position en x
-		x -= dead;
-	}
-	
-	public void setY(double gravity) { // permet un changement de position en y
-		y -= gravity;
-	}
-	
 	public void setIsMined(boolean mined) {
 		isMined = mined;
 	}
-	
+
 	public void setIsObusd(boolean Obusd) {
 		isObusd = Obusd;
 	}
@@ -137,193 +140,178 @@ public class Tank {
 		isMissiled = Missiled;
 	}
 
-	//DRAW TankS
-//	public void paint(int i) { // affiche le tank
-//		StdDraw.setPenColor(TankConstants.Tank_COLORS[i-1]);
-//		//StdDraw.filledRectangle(x, y, 280, 200); //rectangle de la couleur du tank
-//	}
-	
-	public void controlLife() { // affiche les vies des joueurs
-
-		myTank = Main.getListTank();
-		for (int k = 0; k < myTank.size(); k++) {
-			if(myTank.get(k).life>0){ // si le joueur a encore des vies
-				for (int g = 0; g < myTank.get(k).life; g++) { 
-					if(myTank.get(k).getLife()!=0) {
-						StdDraw.setPenColor(new Color(94,218,146));
-						StdDraw.filledSquare(900+k*3000+g*220,Constants.Y_MAX-260,100); // on affiche la vie des joueurs
-					}
-				}
-			}else{ // sinon on affiche une tête de mort
-				StdDraw.picture(500+k*3000+1250, Constants.Y_MAX, "./src/tete-de-mort_design.png", 300, 500);
-				
-			}
-
+	//Le tank encaisse des dÃ©gÃ¢ts (la vie ne descend jamais sous 0)
+	public void hit(int damage) {
+		life = Math.max(0, life - damage);
+		Main.flashFrames = 5;
+		Main.flashColor = TankConstants.Tank_COLORS[id];
+		if (life == 0) { // destruction du tank : grosse explosion
+			Main.myCraters.add(new Cratere(x, y, 450, 60));
 		}
 	}
-	
-	//fin du jeu
-	public static boolean endGame(){ // si 1 ou tous les joueur ont perdu, c'est la fin du jeu
-		int numberOfPlayersDead=0;
-		for (int k = 0; k < myTank.size(); k++) { 
-			if(myTank.get(k).life<1){ // si un joueur est mort on incrémente la variable numberOfPlayersDead
-				numberOfPlayersDead++;
+
+	//La touche d'une action est-elle enfoncÃ©e ?
+	protected boolean pressed(String action) {
+		for (int key : TankConstants.PLAYERS_CONTROLS.get(id).get(action)) {
+			if (StdDraw.isKeyPressed(key)) {
+				return true;
 			}
-		}
-		if (myTank.size()>0 && numberOfPlayersDead >= 1){ // si le nombre de morts est de 1 ou plusc'est la fin du jeu
-			return true;
 		}
 		return false;
 	}
 
-	//barre de vie
-	public void barre() { // barre encadrant la barre de vie et affichage 
-		myTank = Main.getListTank();
-		for (int k = 0; k != myTank.size(); k++) {
-			StdDraw.setPenColor(TankConstants.Tank_COLORS[k]);
-			StdDraw.filledRectangle(655+k*3000+1250,Constants.Y_MAX,1250,500);
-			StdDraw.setPenColor(Color.WHITE);
-			StdDraw.setFont(new Font("Dialog", Font.PLAIN, 20));
+	//Actions du joueur : dÃ©placement, inclinaison du canon, tirs
+	public void control() {
+		if (life <= 0) {
+			return;
+		}
+		if (pressed("left"))  left();
+		if (pressed("right")) right();
+		if (pressed("up"))    cannon.raise();
+		if (pressed("down"))  cannon.lower();
+		if (reload > 0) reload--;
+
+		//obus de base : maintenir la touche tire Ã  la cadence de rechargement
+		isObusd = pressed("Obus");
+		if (isObusd && reload == 0) {
+			Main.myObus.add(newShell(0));
+			reload = TankConstants.RELOAD_Obus;
+		}
+
+		//obus barrage : une salve de plusieurs obus
+		boolean barrage = pressed("barrage");
+		if (barrage && !isBarraged && reload == 0 && stockBarrage > 0) {
+			for (int k = 0; k < ObusConstants.BARRAGE_COUNT; k++) {
+				Obus o = newShell((k - (ObusConstants.BARRAGE_COUNT - 1) / 2.0) * ObusConstants.BARRAGE_SPREAD);
+				o.damage = ObusConstants.DAMAGE_Barrage;
+				o.craterRadius = ObusConstants.CRATER_Barrage;
+				Main.myObus.add(o);
+			}
+			stockBarrage--;
+			reload = TankConstants.RELOAD_Barrage;
+		}
+		isBarraged = barrage;
+
+		//missile vertical (une pression = un missile)
+		boolean missile = pressed("missile");
+		if (missile && !isMissiled && stockMissile > 0) {
+			Main.myMissiles.add(new MissileVertical(x, y + 350, Constants.r, 0, 0, id, true));
+			stockMissile--;
+		}
+		isMissiled = missile;
+
+		//mine (une pression = une mine)
+		boolean mine = pressed("mine");
+		if (mine && !isMined && stockMine > 0) {
+			Main.myMines.add(new Mine(x, Ground.heightAt(x) + 60, 0, 0, 0, id, true));
+			stockMine--;
+		}
+		isMined = mine;
+	}
+
+	//Un obus tirÃ© par la bouche du canon, avec un Ã©cart d'angle en degrÃ©s
+	protected Obus newShell(double angleOffset) {
+		return new Obus(cannon.tipX(), cannon.tipY(), Constants.r,
+				cannon.vx(ObusConstants.SPEED_Obus, angleOffset),
+				cannon.vy(ObusConstants.SPEED_Obus, angleOffset), id, true);
+	}
+
+	//Hauteur du centre du tank quand il est posÃ© sur le sol
+	protected double groundLevel() {
+		double half = TankConstants.SIZE_Tank / 2 - 100;
+		return Ground.maxHeight(x - half, x + half) + TankConstants.OFFSET_Tank;
+	}
+
+	//Le tank suit le terrain : il monte les pentes et tombe dans les cratÃ¨res
+	public void update() {
+		border();
+		double target = groundLevel();
+		if (y > target) {
+			fallSpeed = Math.min(fallSpeed + 4, 120);
+			y = Math.max(target, y - fallSpeed);
+		} else {
+			fallSpeed = 0;
+			y = Math.min(target, y + 80);
 		}
 	}
+
 	//bordures
-	public void border() { // définit des bordures autour du terrain pour qu'aucun joueur ne puisse sortir de la fênetre
-		if (y <= 0) {
-			y = 100;
-		} else if (x > Constants.X_MAX) {
-			x = Constants.X_MAX - 200;
-		} else if (x <= 50) {
-			x = 200;
-		} else if (y > Constants.Y_MAX) {
-			y = Constants.Y_MAX - 100;
-		}	
+	public void border() { // empÃªche le tank de sortir de la fenÃªtre
+		x = Math.max(350, Math.min(Constants.X_MAX - 350, x));
 	}
 
-//	public void top() { // déplacement vers le haut
-//		y  += 75;
-//	}
-//	public void bottom() { // déplacement vers le bas
-//		y -= 75;
-//	}
-	public void left() { // déplacement vers la gauche
-		x -= 40;
-	}
-	public void right() { // déplacement vers la droite
-		x += 40;
-	}
-	
-	public static void controlPlayer(int pId) { // gère le déplacement des joueurs en mode normal et en inversion des commandes
-		
-
-//			if (StdDraw.isKeyPressed(TankConstants.PLAYERS_CONTROLS[pId].get("up")))
-//				(myTank.get(pId)).top();
-			if (StdDraw.isKeyPressed(TankConstants.PLAYERS_CONTROLS[pId].get("left")))
-				(myTank.get(pId)).left();
-			if (StdDraw.isKeyPressed(TankConstants.PLAYERS_CONTROLS[pId].get("right")))
-				(myTank.get(pId)).right();
-//			if (StdDraw.isKeyPressed(TankConstants.PLAYERS_CONTROLS[pId].get("down")))
-//				(myTank.get(pId)).bottom();
-		
-	}
-
-	public void contactObusTank() { // gère le contact entre les tanks et les Obus
-		myTank = Main.getListTank();
-		myObus = Main.getListObus();
-		for (int i = 0; i != myObus.size(); i++) {
-			for (int k = 0; k != myTank.size(); k++) {
-				if (this.id != k) {
-					if (ObusTouchedOtherPlayer(i,k)) { // si ObusTouchedOtherPlayer est vraie on retire une vie au joueur touché
-						StdDraw.picture(myObus.get(i).getXObus(), myObus.get(i).getYObus(), "./src/boom.png", 800, 1000);
-						myObus.get(i).life=false;
-						myTank.get(k).setLife();
-						myTank.get(k).setLife();
-					}
-
-				}
-			}
-		}
-	}
-	public void contactMissileTank() { // gère le contact entre les tanks et les Obus
-		myTank = Main.getListTank();
-		myMissiles = Main.myMissiles;
-		for (int i = 0; i != myMissiles.size(); i++) {
-			for (int k = 0; k != myTank.size(); k++) {
-				if (this.id != k) {
-					if (MissileTouchedOtherPlayer(i,k)) { // si ObusTouchedOtherPlayer est vraie on retire une vie au joueur touché
-						myMissiles.get(i).life=false;
-						StdDraw.picture(myObus.get(i).getXObus(), myObus.get(i).getYObus(), "./src/boom.png", 1000, 1200);
-						myTank.get(k).setLife();
-						myTank.get(k).setLife();
-						myTank.get(k).setLife();
-					}
-
-				}
-			}
+	//DÃ©place le tank de dx sauf si la marche Ã  franchir est trop haute (bord de cratÃ¨re)
+	protected void move(double dx) {
+		double nx = x + dx;
+		double half = TankConstants.SIZE_Tank / 2 - 100;
+		double next = Ground.maxHeight(nx - half, nx + half) + TankConstants.OFFSET_Tank;
+		if (next - y <= TankConstants.MAX_STEP) {
+			x = nx;
 		}
 	}
 
-	public void contactMineTank(){ // gère le contact entre les mines et les tanks
-		myMines=Main.myMines;
-		myTank = Main.myTank;
-		for (int i = 0; i != myMines.size(); i++) {
+	public void left() { // dÃ©placement vers la gauche
+		move(-TankConstants.SPEED_Tank);
+	}
+	public void right() { // dÃ©placement vers la droite
+		move(TankConstants.SPEED_Tank);
+	}
 
-			for (int k = 0; k != myTank.size(); k++) {
-				if (this.id != k) {
+	//Un projectile touche-t-il ce tank ?
+	public boolean isTouchedBy(Obus o) {
+		return Math.abs(o.getXObus() - x) < o.hitHalfWidth && Math.abs(o.getYObus() - y) < o.hitHalfHeight;
+	}
 
-					if (mineTouchedOtherPlayer(i,k)) // si mineTouchedOtherPlayer est vraie on retire une vie au joueur touché
-					{
-						myMines.get(i).life=false;
-						StdDraw.picture(myObus.get(i).getXObus(), myObus.get(i).getYObus(), "./src/boom.png", 800, 1000);
-						myTank.get(k).setLife();
-						myTank.get(k).setLife(); //-2vies
-					}
-				}
+	//fin du jeu : dÃ¨s qu'un joueur n'a plus de vie
+	public static boolean endGame(){
+		List<Tank> tanks = Main.getListTank();
+		for (Tank t : tanks) {
+			if (t.life < 1) {
+				return true;
 			}
 		}
-	}
-	
-	public boolean mineTouchedOtherPlayer (int indexMine, int indexTank) { // retourne vrai si la mine touche un joueur, faux sinon
-		if(myMines.get(indexMine).getXObus() < myTank.get(indexTank)
-							.getX() + TankConstants.SPACE_MINE_Obus
-							&& myMines.get(indexMine).getXObus() > myTank.get(
-									indexTank).getX() - TankConstants.SPACE_MINE_Obus
-									&& myMines.get(indexMine).getYObus() < myTank.get(
-											indexTank).getY() + TankConstants.SPACE_MINE_Obus
-											&& myMines.get(indexMine).getYObus() > myTank.get(
-													indexTank).getY() - TankConstants.SPACE_MINE_Obus
-													&& ((myMines.get(indexMine)).getPlayerObus()) == (this.id))
-			return true;
-		else
-			return false;
+		return false;
 	}
 
-	public boolean ObusTouchedOtherPlayer (int indexObus, int indexTank) { // retourne vrai si le Obus touche un joueur, faux sinon
-		if (myObus.get(indexObus).getXObus() < myTank.get(indexTank)
-				.getX() + TankConstants.SPACE_MINE_Obus
-				&& myObus.get(indexObus).getXObus() > myTank.get(
-						indexTank).getX() - TankConstants.SPACE_MINE_Obus
-						&& myObus.get(indexObus).getYObus() < myTank.get(
-								indexTank).getY() + TankConstants.SPACE_MINE_Obus
-								&& myObus.get(indexObus).getYObus() > myTank.get(
-										indexTank).getY() - TankConstants.SPACE_MINE_Obus
-										&& ((myObus.get(indexObus)).getPlayerObus()) == (this.id))
-			return true;
-		else
-			return false;
+	//DESSIN DU TANK
+	public void draw() {
+		if (life <= 0) {
+			return;	//tank dÃ©truit
+		}
+		StdDraw.picture(x, y, id == 0 ? "tank11.png" : "tank22.png", TankConstants.SIZE_Tank, TankConstants.SIZE_Tank);
+		cannon.draw();
+		StdDraw.setPenColor(Constants.ACTIONS_COLOR[id]);
+		StdDraw.setFont(new Font("Dialog", Font.BOLD, 12));
+		StdDraw.text(x, y + 650, "J" + (id + 1));
 	}
-	public boolean MissileTouchedOtherPlayer (int indexMissile, int indexTank) { // retourne vrai si le Obus touche un joueur, faux sinon
-		if (myMissiles.get(indexMissile).getXObus() < myTank.get(indexTank)
-				.getX() + TankConstants.SPACE_MINE_Obus
-				&& myMissiles.get(indexMissile).getXObus() > myTank.get(
-						indexTank).getX() - TankConstants.SPACE_MINE_Obus
-						&& myMissiles.get(indexMissile).getYObus() < myTank.get(
-								indexTank).getY() + TankConstants.SPACE_MINE_Obus
-								&& myMissiles.get(indexMissile).getYObus() > myTank.get(
-										indexTank).getY() - TankConstants.SPACE_MINE_Obus
-										&& ((myMissiles.get(indexMissile)).getPlayerObus()) == (this.id))
-			return true;
-		else
-			return false;
+
+	//barre de vie : cadre de couleur du joueur, en haut de l'Ã©cran
+	protected double hudLeft() {
+		return id == 0 ? TankConstants.HUD_MARGIN : Constants.X_MAX - TankConstants.HUD_MARGIN - TankConstants.HUD_WIDTH;
+	}
+
+	public void barre() {
+		StdDraw.setPenColor(TankConstants.Tank_COLORS[id]);
+		StdDraw.filledRectangle(hudLeft() + TankConstants.HUD_WIDTH / 2, Constants.Y_MAX,
+				TankConstants.HUD_WIDTH / 2, TankConstants.HUD_HEIGHT);
+	}
+
+	//affiche les vies, le stock et l'angle du canon (ou une tÃªte de mort si le joueur est mort)
+	public void controlLife() {
+		double left = hudLeft();
+		if (life > 0) {
+			StdDraw.setPenColor(new Color(94,218,146));
+			for (int g = 0; g < life; g++) {
+				StdDraw.filledSquare(left + 250 + g * 260, Constants.Y_MAX - 330, 100);
+			}
+			StdDraw.setPenColor(Color.WHITE);
+			StdDraw.setFont(new Font("Dialog", Font.BOLD, 11));
+			StdDraw.text(left + TankConstants.HUD_WIDTH / 2, Constants.Y_MAX - 760,
+					"Mines " + stockMine + "  Missile " + stockMissile + "  Barrage " + stockBarrage
+					+ "  Angle " + Math.round(cannon.getAngle()) + "Â°");
+		} else {
+			StdDraw.picture(left + TankConstants.HUD_WIDTH / 2, Constants.Y_MAX - 450, "tete-de-mort_design.png", 300, 500);
+		}
 	}
 
 }

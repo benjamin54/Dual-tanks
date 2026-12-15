@@ -1,43 +1,58 @@
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.event.KeyEvent;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
-import java.lang.String;
 
 class Constants {
-	
-	//SIZE VIEW
-	protected static final int X_VIEW = 900; //regler taille fenetre jeu
+
+	//SIZE VIEW (taille de la fenêtre en pixels)
+	protected static final int X_VIEW = 900;
 	protected static final int Y_VIEW = 500;
 
-	//SIZE SCALE
+	//SIZE SCALE (repère du jeu)
 	public static final double X_MAX = 10000;
 	public static final double Y_MAX = 10000;
-	
+
+	//PIXELS PAR UNITÉ DU REPÈRE (le repère est anisotrope : 1 unité en x != 1 unité en y)
+	public static final double PX_X = X_VIEW / X_MAX;
+	public static final double PX_Y = Y_VIEW / Y_MAX;
+
 	//HEIGHT Obus
 	public static final float r = 60;
-	
-	//BACKGROUND COLORS
+
+	//PHYSIQUE (unités du repère par image)
+	public static final double GRAVITY = 10;
+
+	//CADENCE : durée d'une image en millisecondes (50 images / seconde)
+	public static final int FRAME_MS = 20;
+
+	//COLORS
 	public static final Color BLUE_COLOR = new Color(0,0,255);
 	public static final Color RED_COLOR = new Color(255,0,0);
 	public static final Color[] ACTIONS_COLOR = {BLUE_COLOR,RED_COLOR};
-		
-	//BACKGROUND COLORS
-//	public static final Color BACKGROUND_COLOR = new Color(34,139,34); //forest green
 }
 
 public class Main {
-	
+
 	//LOCAL LIST
 	public static List<Tank> myTank = new ArrayList<Tank>();
-	public static List<Cannon> myCannon = new ArrayList<Cannon>();
-	public static List<Ground> myRect = new ArrayList<Ground>();
 	public static List<Obus> myObus = new ArrayList<Obus>();
-	public static List<Obus> myMissiles = new ArrayList<Obus>();
-	public static List<Obus> myMines = new ArrayList<Obus>();
-	
+	public static List<MissileVertical> myMissiles = new ArrayList<MissileVertical>();
+	public static List<Mine> myMines = new ArrayList<Mine>();
+	public static List<Cratere> myCraters = new ArrayList<Cratere>();
+
 	//GLOBAL VARIABLES
-	public static boolean endOfGame=Tank.endGame();
+	public static boolean endOfGame = false;
+	protected static int endCountdown = 0;	//images restantes avant l'écran du gagnant
+	protected static int flashFrames = 0;	//flash de couleur quand un joueur est touché
+	protected static Color flashColor = Color.WHITE;
+	//Mort subite : après SUDDEN_START images (60 s), chaque tank perd 1 PV toutes les SUDDEN_EVERY images (4 s)
+	//=> plus de partie sans fin ; à égalité de PV, c'est un match nul
+	protected static final int SUDDEN_START = 3000;
+	protected static final int SUDDEN_EVERY = 200;
+	protected static int gameFrames = 0;
 
 	//GETTERS DES LISTES
 	public static List<Obus> getListObus() {
@@ -47,212 +62,227 @@ public class Main {
 	public static List<Tank> getListTank() {
 		return myTank;
 	}
-	public static List<Obus> getListMissiles() {
+
+	public static List<MissileVertical> getListMissiles() {
 		return myMissiles;
 	}
+
 	//MAIN FUNCTION
-	public static void main(String[] args) throws InterruptedException{ //notre fonction principale
-		
+	public static void main(String[] args) throws InterruptedException {
+
+		initGame(); //on initialise la fenêtre du jeu (une seule fois)
+
 		while (true) {
-			
-			initGame();//on initialise la fen�tre du jeu
-			generateGround();//on g�n�re le terrain dans des tableaux
-			Menu.navigation();//on affiche le menu de navigation
-			
-			while (!endOfGame) { //TANT QUE LA PARTIE N'EST PAS FINIE
-				
-//				StdDraw.clear(Constants.BACKGROUND_COLOR);
-				StdDraw.picture(Constants.X_MAX/2, Constants.Y_MAX/2, "./src/ciel.png");
-				for (int i = 0; i < Menu.numberOfPlayers;i++) {
-					runPlayer(i);//actions de chaque joueur (d�placement, Obus, mine)
-				}
-				endOfGame=Tank.endGame();//on v�rifie si il reste des joueurs
-				showGround();// (on fait varier le x de chaque rectangle)
-				
-				controlTanks();//g�rer les joueurs (collisions, vie, scores)
-				controlObus();//g�rer les Obus (d�placement, collisions)
-				controlMines();//g�rer les Mines (d�placement, collisions)
-				controlMissiles();//g�rer les Missiles (d�placement, collisions)
-				
-				StdDraw.show(10);//dur�e d'affichage de la vue (cadence)
-				Thread.sleep(10);//pause pendant l'affichage
+			Menu.navigation(); //on affiche le menu de navigation (bloque jusqu'au choix "Let's Go")
+			newGame();         //on crée le terrain et les joueurs
+			boolean aborted = playGame(); //boucle de jeu
+			if (!aborted) {
+				endGame(); //affichage du gagnant
 			}
-			endGame();//quand un joueur est mort (affichage gagnant)
-			clearGame();//effacer toutes les donn�es du jeu pour recommencer une partie
+			clearGame(); //effacer toutes les données pour recommencer une partie
 		}
 	}
-	
+
 	protected static void initGame() {
-		StdDraw.clear();
 		StdDraw.setCanvasSize(Constants.X_VIEW, Constants.Y_VIEW);
 		StdDraw.setXscale(0, Constants.X_MAX);
 		StdDraw.setYscale(0, Constants.Y_MAX);
+		StdDraw.setTitle("Dual Tanks");
 	}
-	
-	protected static void generateGround() {
-		Ground.setNumberOfRect(200);
-			
+
+	//Prépare une nouvelle partie : terrain + joueurs
+	protected static void newGame() {
+		clearGame();
 		Ground.generateTerrain();
-		myRect = Ground.getListGround();
-		
+		for (int i = 0; i < Menu.numberOfPlayers; i++) { // i sera l'identifiant du tank
+			myTank.add(new Tank(TankConstants.X_Tank + i * TankConstants.DISTANCE_Tank, TankConstants.Y_Tank, i));
+		}
+		endOfGame = false;
 	}
 
-	protected static void runPlayer(int pId) {
-		if(myTank.get(pId).getLife()>0){
-			Tank.controlPlayer(pId);
-		}
-		//si on selec l'obus de base
-		if (!StdDraw.isKeyPressed(TankConstants.PLAYERS_CONTROLS[pId].get("Obus"))) {
-			myTank.get(pId).setIsObusd(false);
-		}
-		
-		if (myTank.get(pId).getIsObusd() == false && StdDraw.isKeyPressed(TankConstants.PLAYERS_CONTROLS[pId].get("Obus"))) {
-			myTank.get(pId).setIsObusd(true);
-					double vyObus =350;
-					double vxObus = 120;
-					myObus.add(new Obus(myTank.get(pId).getX(),
-							myTank.get(pId).getY(), Constants.r, vxObus, vyObus, myTank
-							.get(pId).getId(),true));
-			
-		}
-		//si on selec le missile vertical
-		if (!StdDraw.isKeyPressed(TankConstants.PLAYERS_CONTROLS[pId].get("missile"))) {
-			myTank.get(pId).setIsMissiled(false);
-		}
-		if (myTank.get(pId).getIsMissiled() == false && StdDraw.isKeyPressed(TankConstants.PLAYERS_CONTROLS[pId].get("missile"))) {
-			if(myTank.get(pId).stockMissile>0){
-				myTank.get(pId).setIsMissiled(true);
-				double vyObus =600;
-				double vxObus = 0;
-				myMissiles.add(new Obus(myTank.get(pId).getX(),
-						myTank.get(pId).getY(), Constants.r, vxObus, vyObus, myTank
-						.get(pId).getId(),true));
-				myTank.get(pId).stockMissile--;
+	//Boucle de jeu. Retourne true si la partie a été abandonnée (Echap).
+	protected static boolean playGame() throws InterruptedException {
+		long nextFrame = System.nanoTime();
+		while (true) {
+			if (StdDraw.isKeyPressed(KeyEvent.VK_ESCAPE)) {
+				return true;
 			}
-		}
-		else {
-			myTank.get(pId).setIsMissiled(false);
-		}
-		
-		//si on selec la mine
-		if (!StdDraw.isKeyPressed(TankConstants.PLAYERS_CONTROLS[pId].get("mine"))) {
-			myTank.get(pId).setIsMined(false);
-		}
-		
-		if (myTank.get(pId).getIsMined() == false && StdDraw.isKeyPressed(TankConstants.PLAYERS_CONTROLS[pId].get("mine"))) {
-			if(myTank.get(pId).stockMine>0){
-				myTank.get(pId).setIsMined(true);
-				double vxObus = 0;
-				double vyObus = 0;
-				myMines.add(new Mine(myTank.get(pId).getX(),
-						myTank.get(pId).getY(),0,vxObus, vyObus,myTank
-						.get(pId).getId(), true));
-				myTank.get(pId).stockMine--;
+			step();
+			StdDraw.show(0); //affiche la vue (la cadence est gérée ci-dessous)
+
+			if (!endOfGame && Tank.endGame()) {
+				endOfGame = true;
+				endCountdown = 75; //on laisse l'explosion finale se jouer (1,5 s)
 			}
-		}
-		else {
-			myTank.get(pId).setIsMined(false);
-		}
-	}
-	
-	protected static void showGround() {
-		for (int i = 0; i < myRect.size(); i++) {
-			myRect.get(i).show();
-			if (i % 2 == 0) {
-				myRect.get(i).contactBottom();// contactBottom avec le sol
-			} 
-//				else {
-//				myRect.get(i).contactTop();// contactTop avec le haut
-//			}
-			if (myRect.get(0).getXGround() > 7000) {
-				StdDraw.setPenColor(Color.BLACK);
-				StdDraw.setFont(new Font("Dialog", Font.PLAIN, 20));
-					StdDraw.text(Constants.X_MAX/2, Constants.Y_MAX/2, "Player vs player");
+			if (endOfGame && --endCountdown <= 0) {
+				return false;
 			}
-			
-		}
-	}
-	
-	protected static void resetGround() {
-		myRect.clear();
-		Ground.myRect.clear();
-		generateGround();
-	}
-	
-	protected static void controlTanks() {
-		for (int i = 0; i < myTank.size(); i++) {
-//			(myTank.get(i)).paint(i+1);
-			if(myTank.get(i).getLife()>0){
-				(myTank.get(i)).border();
-			}else{
-				(myTank.get(i)).setX(100);
+
+			nextFrame += Constants.FRAME_MS * 1000000L;
+			long pause = (nextFrame - System.nanoTime()) / 1000000L;
+			if (pause > 0) {
+				Thread.sleep(pause);
+			} else {
+				nextFrame = System.nanoTime(); //on a pris du retard : on ne cherche pas à le rattraper
 			}
-			if(myTank.get(i).getX()<-500){
-				(myTank.get(i)).setX(100000000);
-			}
-			(myTank.get(i)).barre();
-			myTank.get(i).controlLife();
-			(myTank.get(i)).contactObusTank();
-			(myTank.get(i)).contactMineTank();
-			(myTank.get(i)).contactMissileTank();
 		}
 	}
 
+	//Une image du jeu : logique puis dessin
+	protected static void step() {
+		update();
+		render();
+	}
+
+	protected static void update() {
+		for (Tank t : myTank) {
+			if (!endOfGame) {
+				t.control(); //actions du joueur (déplacement, visée, tirs)
+			}
+			t.update();	//le tank suit le terrain
+		}
+		controlObus();     //obus : déplacement, collisions
+		controlMissiles(); //missiles : déplacement, collisions
+		controlMines();    //mines : collisions
+		controlCraters();  //explosions en cours
+		if (!endOfGame) {
+			gameFrames++;
+			if (gameFrames >= SUDDEN_START && (gameFrames - SUDDEN_START) % SUDDEN_EVERY == 0) {
+				for (Tank t : myTank) {
+					if (t.life > 0) t.life--;
+				}
+				flashFrames = 12;
+				flashColor = Color.ORANGE;
+			}
+		}
+	}
+
+	protected static void render() {
+		StdDraw.picture(Constants.X_MAX / 2, Constants.Y_MAX / 2, "ciel.png", Constants.X_MAX, Constants.Y_MAX);
+		Ground.show();
+		for (Mine m : myMines) {
+			m.draw();
+		}
+		for (Tank t : myTank) {
+			t.draw();
+		}
+		for (Obus o : myObus) {
+			o.draw();
+		}
+		for (MissileVertical m : myMissiles) {
+			m.draw();
+		}
+		for (Cratere c : myCraters) {
+			c.show();
+		}
+		for (Tank t : myTank) {
+			t.barre();
+			t.controlLife();
+		}
+		if (!endOfGame && gameFrames >= SUDDEN_START - 500) {
+			StdDraw.setPenColor(gameFrames >= SUDDEN_START ? Color.RED : Color.WHITE);
+			StdDraw.text(Constants.X_MAX / 2, 9300, gameFrames >= SUDDEN_START ? "MORT SUBITE"
+					: "Mort subite dans " + (int) Math.ceil((SUDDEN_START - gameFrames) / 50.0) + " s");
+		}
+		if (flashFrames > 0) { // flash de la couleur du joueur touché
+			StdDraw.setPenColor(new Color(flashColor.getRed(), flashColor.getGreen(), flashColor.getBlue(), 70));
+			StdDraw.filledRectangle(Constants.X_MAX / 2, Constants.Y_MAX / 2, Constants.X_MAX / 2, Constants.Y_MAX / 2);
+			flashFrames--;
+		}
+	}
+
+	//OBUS
 	protected static void controlObus() {
-		for (int i = 0; i < myObus.size(); i++) {
-			if(myObus.get(i).life)
-				(myObus.get(i)).Obus(0.7,-10); //methode Obus(timestep,gravity) 
-			else 
-				(myObus.get(i)).setXObus(20000);	
+		for (Iterator<Obus> it = myObus.iterator(); it.hasNext();) {
+			Obus o = it.next();
+			o.move();
+			if (resolve(o, true)) {
+				it.remove();
+			}
 		}
 	}
-	protected static void controlMines() {
-		for (int i = 0; i < myMines.size(); i++) {
-			if(myMines.get(i).life)
-				(myMines.get(i)).Mines(); //methode Mines() 
-			else 
-				(myMines.get(i)).setXObus(20000);	
-		}
-	}
+
+	//MISSILES
 	protected static void controlMissiles() {
-		for (int i = 0; i < myMissiles.size(); i++) {
-			if(myMissiles.get(i).life)
-				(myMissiles.get(i)).Missile(0.7,-10.0); //methode Missile() 
-			else 
-				(myMissiles.get(i)).setXObus(20000);	
+		for (Iterator<MissileVertical> it = myMissiles.iterator(); it.hasNext();) {
+			MissileVertical m = it.next();
+			m.move();
+			if (resolve(m, true)) {
+				it.remove();
+			}
 		}
 	}
-	
-	protected static void endGame() {    // methode fin du jeu
-		int winner=myTank.get(0).id;
-		for (int i = 1; i < myTank.size(); i++) {
-			if(myTank.get(i).life==0){
-				winner=myTank.get(i).id;
-			}
-			else if (winner ==0){ //correction temporaire cas joueur 2 gagnant
-				winner=winner+2;
+
+	//MINES
+	protected static void controlMines() {
+		for (Iterator<Mine> it = myMines.iterator(); it.hasNext();) {
+			Mine m = it.next();
+			m.move();
+			if (resolve(m, false)) {
+				it.remove();
 			}
 		}
-		
-		//affichage du gagnant
-		StdDraw.clear();
+	}
+
+	//EXPLOSIONS
+	protected static void controlCraters() {
+		for (Iterator<Cratere> it = myCraters.iterator(); it.hasNext();) {
+			if (!it.next().update()) {
+				it.remove();
+			}
+		}
+	}
+
+	//Gère les collisions d'un projectile. Retourne true s'il doit disparaître.
+	protected static boolean resolve(Obus o, boolean collideWithGround) {
+		for (Tank t : myTank) {
+			if (t.getId() != o.getPlayerObus() && t.getLife() > 0 && t.isTouchedBy(o)) {
+				explode(o, o.getYObus());
+				t.hit(o.damage);
+				return true;
+			}
+		}
+		if (collideWithGround && o.getYObus() <= Ground.heightAt(o.getXObus())) {
+			explode(o, Ground.heightAt(o.getXObus())); //explosion + cratère dans le sol
+			return true;
+		}
+		//sorti du jeu
+		return o.getXObus() < -500 || o.getXObus() > Constants.X_MAX + 500 || o.getYObus() < -500;
+	}
+
+	protected static void explode(Obus o, double y) {
+		myCraters.add(new Cratere(o.getXObus(), y, o.craterRadius));
+	}
+
+	//Annonce le gagnant
+	protected static void endGame() throws InterruptedException {
+		String message = "Égalité !";
+		for (Tank t : myTank) {
+			if (t.getLife() > 0) {
+				message = "Le joueur " + (t.getId() + 1) + " est vainqueur !";
+			}
+		}
 		StdDraw.clear(Color.WHITE);
 		StdDraw.setPenColor(Color.BLACK);
-		StdDraw.text(5000, 6000, "Le joueur "+winner+" est vainqueur");
-		StdDraw.rectangle(Constants.X_MAX/2, Constants.Y_MAX/2, 6000, 2000);
-		StdDraw.show(5000);
+		StdDraw.setFont(new Font("Dialog", Font.BOLD, 28));
+		StdDraw.text(Constants.X_MAX / 2, Constants.Y_MAX / 2 + 300, message);
+		StdDraw.setFont(new Font("Dialog", Font.PLAIN, 14));
+		StdDraw.text(Constants.X_MAX / 2, Constants.Y_MAX / 2 - 500, "Retour au menu...");
+		StdDraw.rectangle(Constants.X_MAX / 2, Constants.Y_MAX / 2, 3600, 1300);
+		StdDraw.show(4000);
 	}
-	//retour menu accueil
+
+	//Remet tout à zéro (retour au menu d'accueil)
 	protected static void clearGame() {
-		Menu.navigation=true;
-		Menu.home=true;
-		Menu.numberOfPlayers=0;
 		myObus.clear();
 		myTank.clear();
-		myRect.clear();
 		myMines.clear();
 		myMissiles.clear();
-		endOfGame = Tank.endGame();
+		myCraters.clear();
+		flashFrames = 0;
+		endOfGame = false;
+		endCountdown = 0;
+		gameFrames = 0;
 	}
 
 }
