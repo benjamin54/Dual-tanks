@@ -1,156 +1,118 @@
-
 import java.awt.Color;
-import java.util.ArrayList;
-import java.util.List;
 
 class GroundConstants {
-	//SIZE RECT
-	protected static final double X_RECT = 60;
-	protected static final double Y_RECT = 400;
-	protected static final double WIDTH_RECT = 50;
-		
-	//INIT VALUE
-	protected static final double MARGIN_GROUND =50;
-		
-	//RECT BACKGROUND
+	//SIZE RECT : le terrain est découpé en colonnes
+	protected static final double X_RECT = 60;			//écart entre deux colonnes
+
+	//HAUTEURS
+	protected static final double MIN_HEIGHT = 500;
+	protected static final double MAX_HEIGHT = 2800;
+	protected static final double MIN_FLOOR = 150;		//le sol ne peut pas être creusé plus bas
+	protected static final double PAD_HEIGHT = 1300;	//hauteur des plateformes de départ des tanks
+
+	//COLORS
 	protected static final Color DARK_GREEN_COLOR = new Color(0,100,0);
+	protected static final Color EARTH_COLOR = new Color(110,75,40);
 }
 
 public class Ground {
 	//GROUND PROPERTIES
-	public static int numberOfRect;//nombre de rectangles
-	
-	//GLOBAL LIST
-	public static List<Tank> myTank =new ArrayList<Tank>();
-	public static List<Ground> myRect =new ArrayList<Ground>();
-	public static List<Obus> myObus =new ArrayList<Obus>();
-	public static List<Cannon> myCannon =new ArrayList<Cannon>();
-	public static List<Obus> myMissiles = new ArrayList<Obus>();
-	
-	//CLASS PROPERTIES
-	protected double xGround;
-	protected double yGround;
-	protected double widthGround;
-	protected double heightGround;
+	public static int numberOfRect;		//nombre de colonnes
+	protected static double[] heights;	//hauteur du sol de chaque colonne (colonne i en x = i * X_RECT)
 
-	//CLASS INITIALIZER
-	Ground(double xGround, double yGround, double widthGround, double heightGround) {
-		this.xGround = xGround;
-		this.yGround = yGround;
-		this.widthGround = widthGround;
-		this.heightGround = heightGround;
-	}
-	
-	//GETTERS
-	public static List<Ground> getListGround(){
-		return myRect;
-	}
-	
-	public double getXGround(){
-		return xGround;
-	}
-	
-	//SETTERS
-	
 	public static void setNumberOfRect(int number) {
 		numberOfRect = number;
 	}
-	
-	//FUNCTIONS
-	public void show(){
-		StdDraw.setPenColor(GroundConstants.DARK_GREEN_COLOR);
-		StdDraw.filledRectangle(xGround, yGround, widthGround,heightGround);
-	}
-	
-	protected static double[] randomTab(int values) {
-		double[] tab = new double[numberOfRect];
-		tab[0]=Math.random(); 
-		int k=0;
-		for(int i=1;i!=values;i++){
-			double nb=Math.random();
-			if(tab[i-1]<0.1){
-				tab[i]=tab[i-1]+0.11*nb;
-				k=0;
-			}
-			if(tab[i-1]>0.9){
-				tab[i]=tab[i-1]-0.11*nb;
-				k=1;
-			}
-			if(k==0){
-				tab[i]=tab[i-1]+0.11*nb;
-			}else if(k==1){
-				tab[i]=tab[i-1]-0.11*nb;
-			}
-		}
-		return tab;
-	}
-	
+
+	//Génère un terrain aléatoire (collines) avec une plateforme plane sous chaque tank au départ
 	public static void generateTerrain(){
-		double tab1[]=randomTab(numberOfRect);
-		myRect=Ground.getListGround();
-		for(int i=0;i!=numberOfRect;i++){
-				myRect.add(new Ground(0+i*GroundConstants.X_RECT, GroundConstants.Y_RECT, GroundConstants.WIDTH_RECT, 1500+-(tab1[i]*1000)));  //poser le terrain
-			
+		setNumberOfRect((int) (Constants.X_MAX / GroundConstants.X_RECT) + 2);
+		heights = new double[numberOfRect];
+
+		double p1 = Math.random() * 2 * Math.PI;
+		double p2 = Math.random() * 2 * Math.PI;
+		double p3 = Math.random() * 2 * Math.PI;
+		double a1 = 520 + Math.random() * 200;
+		double a2 = 250 + Math.random() * 150;
+		double a3 = 60 + Math.random() * 50;
+
+		for (int i = 0; i < numberOfRect; i++) {
+			double x = i * GroundConstants.X_RECT;
+			double h = 1450 + a1 * Math.sin(x / 1900 + p1) + a2 * Math.sin(x / 900 + p2) + a3 * Math.sin(x / 430 + p3);
+			h = Math.max(GroundConstants.MIN_HEIGHT, Math.min(GroundConstants.MAX_HEIGHT, h));
+
+			//plateformes de départ : même hauteur pour les deux joueurs (équité)
+			for (int k = 0; k < 2; k++) {
+				double spawn = TankConstants.X_Tank + k * TankConstants.DISTANCE_Tank;
+				double t = (Math.abs(x - spawn) - 600) / 1000;	//0 sous le tank, 1 à 1600 de distance
+				t = Math.max(0, Math.min(1, t));
+				t = t * t * (3 - 2 * t);						//lissage
+				h = GroundConstants.PAD_HEIGHT * (1 - t) + h * t;
+			}
+			heights[i] = h;
 		}
 	}
-	
-	public void contactBottom()
-	{
-		myTank=Main.getListTank();	
-		myObus=Main.getListObus();
-		myMissiles=Main.getListMissiles();
-		double middle = yGround+320+heightGround+GroundConstants.MARGIN_GROUND;
-		for(int i=0;i < myObus.size();i++){
-			StdDraw.picture(myObus.get(i).getXObus(), myObus.get(i).getYObus(), "./src/obus_shr.png", 250, 200); //dessine l'obus � chaque instant
-			if(xGround+GroundConstants.MARGIN_GROUND>myObus.get(i).getXObus() && xGround-GroundConstants.MARGIN_GROUND<myObus.get(i).getXObus() && middle>myObus.get(i).getYObus()+200){  //emp�che l'obus d'exploser tout de suite
-				StdDraw.picture(myObus.get(i).getXObus(), myObus.get(i).getYObus(), "./src/boom.png", 800, 1000); //explosion quand l'obus touche le sol
-				Cratere cratere1=new Cratere(myObus.get(i).getXObus(), myObus.get(i).getYObus(),200);
-				cratere1.cratere();
-				myObus.get(i).setXObus(100000);
-			}
+
+	//Hauteur du sol en x (interpolation entre deux colonnes)
+	public static double heightAt(double x) {
+		double f = x / GroundConstants.X_RECT;
+		int i = (int) Math.floor(f);
+		if (i < 0) return heights[0];
+		if (i >= numberOfRect - 1) return heights[numberOfRect - 1];
+		double t = f - i;
+		return heights[i] * (1 - t) + heights[i + 1] * t;
+	}
+
+	//Hauteur maximale du sol entre x0 et x1
+	public static double maxHeight(double x0, double x1) {
+		double max = Math.max(heightAt(x0), heightAt(x1));
+		int from = Math.max(0, (int) Math.ceil(x0 / GroundConstants.X_RECT));
+		int to = Math.min(numberOfRect - 1, (int) Math.floor(x1 / GroundConstants.X_RECT));
+		for (int i = from; i <= to; i++) {
+			max = Math.max(max, heights[i]);
 		}
-		for(int i=0;i < myMissiles.size();i++){
-			if(xGround+GroundConstants.MARGIN_GROUND>myMissiles.get(i).getXObus() && xGround-GroundConstants.MARGIN_GROUND<myMissiles.get(i).getXObus() && middle>myMissiles.get(i).getYObus()+200){
-				StdDraw.picture(myMissiles.get(i).getXObus(), myMissiles.get(i).getYObus(), "./src/boom.png", 1000, 1200);
-				myMissiles.get(i).setXObus(100000);
-			}
-		}
-		for(int k=0;k<myTank.size();k++){
-			if(k==0){
-				StdDraw.picture(myTank.get(k).getX(), myTank.get(k).getY(), "./src/tank11.png", 700, 700);	//photo tank
-				StdDraw.picture(myTank.get(k).getX()+225, myTank.get(k).getY()+80, "./src/cannon.png", 300, 100);  //photo cannon
-				StdDraw.picture(myTank.get(k).getX()+800, myTank.get(k).getY()+1400, "./src/target_point.png", 150, 150);  //photo cible
-			}
-			else if (k==1){
-				StdDraw.picture(myTank.get(k).getX(), myTank.get(k).getY(), "./src/tank22.png", 700, 700);
-				StdDraw.picture(myTank.get(k).getX()-200, myTank.get(k).getY()+80, "./src/cannon2.png", 300, 100);
-				StdDraw.picture(myTank.get(k).getX()-800, myTank.get(k).getY()+1400, "./src/target_point.png", 150, 150);  //photo cible
-			}
-			if(xGround+GroundConstants.MARGIN_GROUND>myTank.get(k).getX() && xGround-GroundConstants.MARGIN_GROUND<myTank.get(k).getX() && middle>myTank.get(k).getY()){
-				myTank.get(k).setY(-60);
-			}
-			else if(xGround+GroundConstants.MARGIN_GROUND>myTank.get(k).getX() && xGround-GroundConstants.MARGIN_GROUND<myTank.get(k).getX() && middle<myTank.get(k).getY()){
-				myTank.get(k).setY(60);
+		return max;
+	}
+
+	//Creuse un cratère circulaire centré en (cx, cy)
+	public static void dig(double cx, double cy, double r) {
+		for (int i = 0; i < numberOfRect; i++) {
+			double dx = i * GroundConstants.X_RECT - cx;
+			if (Math.abs(dx) <= r) {
+				double lowest = cy - Math.sqrt(r * r - dx * dx);
+				if (heights[i] > lowest) {
+					heights[i] = Math.max(lowest, GroundConstants.MIN_FLOOR);
+				}
 			}
 		}
 	}
-	
-//	public void contactTop()
-//	{
-//		myTank=Main.getListTank();
-//		myObus=Main.getListObus();
-//		double middle = yGround-heightGround-GroundConstants.MARGIN_GROUND;
-//		for(int i=0;i<myObus.size();i++){
-//			if(xGround+GroundConstants.MARGIN_GROUND>myObus.get(i).getXObus() && xGround-GroundConstants.MARGIN_GROUND<myObus.get(i).getXObus() && middle<myObus.get(i).getYObus()){
-//				myObus.get(i).setXObus(100000);
-//			}
-//		}
-//
-//		for(int k=0;k<myTank.size();k++){
-//			if(xGround+GroundConstants.MARGIN_GROUND>myTank.get(k).getX() && xGround-GroundConstants.MARGIN_GROUND<myTank.get(k).getX() && middle<myTank.get(k).getY()){
-//				myTank.get(k).setY(300);
-//
-//			}
-//		}
-//	}
+
+	//Dessin du terrain : terre + bande d'herbe
+	public static void show(){
+		int n = numberOfRect;
+		double[] xs = new double[n + 2];
+		double[] ys = new double[n + 2];
+		xs[0] = 0;
+		ys[0] = 0;
+		for (int i = 0; i < n; i++) {
+			xs[i + 1] = i * GroundConstants.X_RECT;
+			ys[i + 1] = heights[i];
+		}
+		xs[n + 1] = xs[n];
+		ys[n + 1] = 0;
+		StdDraw.setPenColor(GroundConstants.EARTH_COLOR);
+		StdDraw.filledPolygon(xs, ys);
+
+		//bande d'herbe le long de la surface
+		double[] gx = new double[2 * n];
+		double[] gy = new double[2 * n];
+		for (int i = 0; i < n; i++) {
+			gx[i] = i * GroundConstants.X_RECT;
+			gy[i] = heights[i];
+			gx[2 * n - 1 - i] = gx[i];
+			gy[2 * n - 1 - i] = heights[i] - 110;
+		}
+		StdDraw.setPenColor(GroundConstants.DARK_GREEN_COLOR);
+		StdDraw.filledPolygon(gx, gy);
+	}
 }

@@ -1,2 +1,37 @@
-# Dual-tanks
-An on going 2D tank game java project
+# Dual Tanks
+
+Jeu d'artillerie 2D à deux joueurs sur le même clavier (Java + StdDraw).
+Détruisez le tank adverse avant qu'il ne détruise le vôtre : chaque joueur a 10 vies.
+
+## Lancer le jeu
+
+Prérequis : un JDK 8 ou plus récent.
+
+```bash
+cd "Dual tanks"
+./run.sh        # Linux / macOS   (run.bat sous Windows)
+```
+
+Sous Eclipse, importer le dossier `Dual tanks` comme projet existant et lancer `Main`.
+La fenêtre doit avoir le focus clavier : cliquez dessus une fois.
+
+## Commandes
+
+| Action                    | Joueur 1 (bleu)               | Joueur 2 (rouge, clavier AZERTY) |
+|---------------------------|-------------------------------|----------------------------------|
+| Se déplacer               | ← →                           | S / F                            |
+| Relever / abaisser canon  | ↑ ↓                           | E / D                            |
+| Obus de base (maintenir)  | Espace                        | Q                                |
+| Obus barrage (3 obus)     | 1 (pavé num. ou rangée du haut) | W                              |
+| Missile vertical          | 2                             | Z                                |
+| Mine                      | 3                             | A                                |
+| Quitter la partie         | Échap                         | Échap                            |
+
+## Règles
+
+- **Obus** : 2 dégâts, rechargement 0,6 s, trajectoire balistique selon l'angle du canon (le réticule montre la visée).
+- **Barrage** : salve de 3 obus en éventail, 1 dégât chacun, 2 par partie.
+- **Missile vertical** : monte, se place au-dessus de l'adversaire puis plonge (3 dégâts, 1 par partie). Un trait orange annonce l'impact : on peut l'esquiver.
+- **Mine** : posée au sol (visible des deux joueurs), 2 dégâts quand l'adversaire passe dessus (2 par partie). Elle ne blesse pas son propriétaire.
+- Chaque explosion **creuse un cratère** dans le terrain ; les tanks tombent dans les trous et ne franchissent pas les marches trop hautes.
+- Le terrain est généré au hasard à chaque partie, avec deux plateformes de départ à la même hauteur.

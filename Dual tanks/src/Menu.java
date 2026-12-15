@@ -1,133 +1,114 @@
-import java.util.ArrayList;
-import java.util.List;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.event.KeyEvent;
 
 class MenuConstants {
-	
-	//FRAME START BUTTON
-	protected static final double X_START_BUTTON = 130*(10000/900);
-	protected static final double Y_START_BUTTON = 157*(10000/500);
-	protected static final double WIDTH_START_BUTTON = 193*(10000/900);
-	protected static final double HEIGHT_START_BUTTON = 71*(10000/500);
-		
-	//FRAME INSTRUCTION BUTTON
-	protected static final double X_HELP_BUTTON = 563*(10000/900);
-	protected static final double Y_HELP_BUTTON = 157*(10000/500);
-	protected static final double WIDTH_HELP_BUTTON = 192*(10000/900);
-	protected static final double HEIGHT_HELP_BUTTON = 71*(10000/500);
-		
-	//FRAME BACK BUTTON
-	protected static final double X_BACK_BUTTON = 30*(10000/900);
-	protected static final double Y_BACK_BUTTON = 415*(10000/500);
-	protected static final double WIDTH_BACK_BUTTON = 80*(10000/900);
-	protected static final double HEIGHT_BACK_BUTTON = 55*(10000/500);
-		
-	//FRAME ONE PLAYER
-//	
-//	protected static final double X_ONE_PLAYER = 35*(10000/900);
-//	protected static final double Y_ONE_PLAYER = 265*(10000/500);
-//	protected static final double WIDTH_ONE_PLAYER = 260*(10000/900);
-//	protected static final double HEIGHT_ONE_PLAYER = 90*(10000/500);
-//		
-	//FRAME TWO PLAYERS
-	protected static final double X_TWO_PLAYERS = 320*(10000/900);
-	protected static final double Y_TWO_PLAYERS = 265*(10000/500);
-	protected static final double WIDTH_TWO_PLAYERS = 260*(10000/900);
-	protected static final double HEIGHT_TWO_PLAYERS = 90*(10000/500);
 
+	//Un bouton est défini par ses pixels dans l'image du menu : {gauche, haut, largeur, hauteur}
+	//(les images sont étirées sur toute la fenêtre, on convertit donc en proportion)
+	protected static final double[] START_BUTTON = {130, 272, 193, 71};	//image menu_template.png
+	protected static final double[] HELP_BUTTON = {563, 272, 192, 71};
+	protected static final double[] BACK_BUTTON = {30, 25, 75, 65};		//image menu_instructions1.png
+	protected static final double[] TWO_PLAYERS = {384, 159, 216, 78};	//image menu_start.png
+
+	protected static final double[] SIZE_TEMPLATE = {900, 502};
+	protected static final double[] SIZE_INSTRUCTIONS = {900, 502};
+	protected static final double[] SIZE_START = {1010, 563};
+
+	//Convertit un bouton (pixels de l'image) en rectangle du repère du jeu {x0, y0, x1, y1}
+	protected static double[] area(double[] button, double[] image) {
+		return new double[] {
+			button[0] / image[0] * Constants.X_MAX,
+			Constants.Y_MAX * (1 - (button[1] + button[3]) / image[1]),
+			(button[0] + button[2]) / image[0] * Constants.X_MAX,
+			Constants.Y_MAX * (1 - button[1] / image[1])
+		};
+	}
 }
 
 public class Menu {
-	
-	//LOCAL VARIABLES
-	public static boolean players=false;
-	public static boolean instructions=false;
-	public static boolean home=true;
-	public static boolean navigation=true;
-	
+
+	//ÉCRANS
+	protected static final int HOME = 0;
+	protected static final int INSTRUCTIONS = 1;
+	protected static final int PLAYERS = 2;
+
 	//GLOBAL VARIABLES
 	public static int numberOfPlayers;
-	public static List<Tank> myTank = new ArrayList<Tank>();
-	
-	public static void navigation() {
-		
-		myTank = Main.getListTank();
 
-		while(navigation) //tant qu'on est dans la navigation du menu
-		{
-			StdDraw.show();
-			while(home) //tant qu'on est sur la home du menu
-			{
-				StdDraw.picture(Constants.X_MAX/2, Constants.Y_MAX/2, "./src/menu_template.png");        
-				if(MenuConstants.X_START_BUTTON < StdDraw.mouseX() && StdDraw.mouseX() < MenuConstants.X_START_BUTTON+MenuConstants.WIDTH_START_BUTTON && MenuConstants.Y_START_BUTTON < StdDraw.mouseY() && StdDraw.mouseY() < MenuConstants.Y_START_BUTTON+MenuConstants.HEIGHT_START_BUTTON)
-				{
-					//si on clique sur le bouton start
-					if(StdDraw.mousePressed()){
-						players=true;
-						home=false;
-						instructions=false;
-					}
+	protected static boolean inside(double[] area) {
+		return area[0] < StdDraw.mouseX() && StdDraw.mouseX() < area[2]
+			&& area[1] < StdDraw.mouseY() && StdDraw.mouseY() < area[3];
+	}
+
+	//Dessine le cadre de survol d'un bouton et indique s'il est cliqué
+	protected static boolean button(double[] area, boolean clicked) {
+		if (!inside(area)) {
+			return false;
+		}
+		StdDraw.setPenColor(Color.WHITE);
+		StdDraw.rectangle((area[0] + area[2]) / 2, (area[1] + area[3]) / 2, (area[2] - area[0]) / 2, (area[3] - area[1]) / 2);
+		return clicked;
+	}
+
+	//Menu de navigation : retourne quand la partie doit commencer (numberOfPlayers est alors défini)
+	public static void navigation() throws InterruptedException {
+		int screen = HOME;
+		boolean wasPressed = true;	//un clic déjà en cours à l'arrivée sur un écran est ignoré
+		boolean wasEscape = true;
+		numberOfPlayers = 0;
+
+		while (numberOfPlayers == 0) {
+			boolean pressed = StdDraw.mousePressed();
+			boolean clicked = pressed && !wasPressed;
+			wasPressed = pressed;
+			boolean escape = StdDraw.isKeyPressed(KeyEvent.VK_ESCAPE);
+			boolean escapePressed = escape && !wasEscape;
+			wasEscape = escape;
+
+			if (screen == HOME) { //accueil : Start / Instructions
+				StdDraw.picture(Constants.X_MAX/2, Constants.Y_MAX/2, "menu_template.png", Constants.X_MAX, Constants.Y_MAX);
+				if (button(MenuConstants.area(MenuConstants.START_BUTTON, MenuConstants.SIZE_TEMPLATE), clicked)) {
+					screen = PLAYERS;
+					wasPressed = true;
+				} else if (button(MenuConstants.area(MenuConstants.HELP_BUTTON, MenuConstants.SIZE_TEMPLATE), clicked)) {
+					screen = INSTRUCTIONS;
+					wasPressed = true;
 				}
-				else if(MenuConstants.X_HELP_BUTTON < StdDraw.mouseX() && StdDraw.mouseX() < MenuConstants.X_HELP_BUTTON+MenuConstants.WIDTH_HELP_BUTTON && MenuConstants.Y_HELP_BUTTON < StdDraw.mouseY() && StdDraw.mouseY() < MenuConstants.Y_HELP_BUTTON+MenuConstants.HEIGHT_HELP_BUTTON)
-				{
-					//si on clique sur le bouton instructions
-					if(StdDraw.mousePressed()){
-						instructions=true;
-						players=false;
-						home=false;
-					}
+			} else if (screen == INSTRUCTIONS) { //vue des instructions
+				StdDraw.picture(Constants.X_MAX/2, Constants.Y_MAX/2, "menu_instructions1.png", Constants.X_MAX, Constants.Y_MAX);
+				drawPlayer2Controls();
+				if (button(MenuConstants.area(MenuConstants.BACK_BUTTON, MenuConstants.SIZE_INSTRUCTIONS), clicked) || escapePressed) {
+					screen = HOME;
+					wasPressed = true;
 				}
-			}
-			
-			while(instructions) //tant qu'on est sur la vue des instructions
-			{
-				StdDraw.picture(Constants.X_MAX/2, Constants.Y_MAX/2, "./src/menu_instructions1.png");        
-				if(MenuConstants.X_BACK_BUTTON < StdDraw.mouseX() && StdDraw.mouseX() < MenuConstants.X_BACK_BUTTON+MenuConstants.WIDTH_BACK_BUTTON && MenuConstants.Y_BACK_BUTTON < StdDraw.mouseY() && StdDraw.mouseY() < MenuConstants.Y_BACK_BUTTON+MenuConstants.HEIGHT_BACK_BUTTON)
-				{
-					//si on clique sur le bouton retour
-					if(StdDraw.mousePressed()){
-						home=true;
-						instructions=false;
-					}
+			} else { //"Are you ready ?" : lancement de la partie à 2 joueurs
+				StdDraw.picture(Constants.X_MAX/2, Constants.Y_MAX/2, "menu_start.png", Constants.X_MAX, Constants.Y_MAX);
+				if (button(MenuConstants.area(MenuConstants.TWO_PLAYERS, MenuConstants.SIZE_START), clicked)) {
+					numberOfPlayers = 2;
 				}
-			}
-			
-			while(players) //tant qu'on est sur la vue de selection du nombre de joueurs
-			{
-				StdDraw.picture(Constants.X_MAX/2, Constants.Y_MAX/2, "./src/menu_start.png");
-//				if(MenuConstants.X_ONE_PLAYER < StdDraw.mouseX() && StdDraw.mouseX() < MenuConstants.X_ONE_PLAYER+MenuConstants.WIDTH_ONE_PLAYER && MenuConstants.Y_ONE_PLAYER < StdDraw.mouseY() && StdDraw.mouseY() < MenuConstants.Y_ONE_PLAYER+MenuConstants.HEIGHT_ONE_PLAYER)
-//				{
-//					//si on clique sur le bouton 1 joueur
-//					if(StdDraw.mousePressed()){
-//						numberOfPlayers=1;
-//						for(int i=0; i<numberOfPlayers; i++) { // i sera l'identifiant du vaisseau
-//							myTank.add(new Tank(TankConstants.X_Tank, TankConstants.Y_Tank+i*TankConstants.DISTANCE_Tank, i));
-//						}
-//						players=false;
-//						navigation=false;
-//					}
-//				}
-				if(MenuConstants.X_TWO_PLAYERS < StdDraw.mouseX() && StdDraw.mouseX() < MenuConstants.X_TWO_PLAYERS+MenuConstants.WIDTH_TWO_PLAYERS && MenuConstants.Y_TWO_PLAYERS < StdDraw.mouseY() && StdDraw.mouseY() < MenuConstants.Y_TWO_PLAYERS+MenuConstants.HEIGHT_TWO_PLAYERS)
-				{
-					//si on clique sur le bouton 2 joueurs
-					if(StdDraw.mousePressed()){
-						numberOfPlayers=2;
-						for(int i=0; i<numberOfPlayers; i++) { // i sera l'identifiant du vaisseau
-							myTank.add(new Tank(TankConstants.X_Tank+i*TankConstants.DISTANCE_Tank, TankConstants.Y_Tank, i));
-						}
-						players=false;
-						navigation=false;
-					}
-				}
-				else if(MenuConstants.X_HELP_BUTTON < StdDraw.mouseX() && StdDraw.mouseX() < MenuConstants.X_HELP_BUTTON+MenuConstants.WIDTH_HELP_BUTTON && MenuConstants.Y_HELP_BUTTON < StdDraw.mouseY() && StdDraw.mouseY() < MenuConstants.Y_HELP_BUTTON+MenuConstants.HEIGHT_HELP_BUTTON)
-				{
-					//si on clique sur le bouton instructions
-					if(StdDraw.mousePressed()){
-						home=false;
-						players=false;
-						instructions=true;
-					}
+				if (escapePressed) {
+					screen = HOME;
 				}
 			}
+			StdDraw.show(15);
+		}
+	}
+
+	//L'image des instructions ne décrit que le joueur 1 : on ajoute les touches du joueur 2
+	protected static void drawPlayer2Controls() {
+		String[] lines = {
+			"Joueur 2 (clavier AZERTY)",
+			"S / F : se déplacer",
+			"E / D : relever / abaisser le canon",
+			"Q : obus      W : obus barrage",
+			"Z : missile vertical      A : mine",
+			"Échap : retour au menu / quitter la partie"
+		};
+		StdDraw.setPenColor(Color.WHITE);
+		for (int i = 0; i < lines.length; i++) {
+			StdDraw.setFont(new Font("Dialog", i == 0 ? Font.BOLD : Font.PLAIN, 14));
+			StdDraw.text(7300, 7500 - i * 520, lines[i]);
 		}
 	}
 }

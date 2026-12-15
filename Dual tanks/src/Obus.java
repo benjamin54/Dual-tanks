@@ -1,24 +1,28 @@
-
-import java.util.ArrayList;
-import java.util.List;
-
 class ObusConstants {
-	public static final double SPEED_Obus = 120;
+	public static final double SPEED_Obus = 290;		//vitesse initiale (unités / image)
+	public static final int DAMAGE_Obus = 2;			//vies retirées par un obus
+	public static final double CRATER_Obus = 300;		//rayon du cratère
+	public static final int BARRAGE_COUNT = 3;			//nombre d'obus d'un barrage
+	public static final double BARRAGE_SPREAD = 8;		//écart entre deux obus du barrage (degrés)
+	public static final int DAMAGE_Barrage = 1;
+	public static final double CRATER_Barrage = 200;
 }
 
 public class Obus {
 
-	public static List<Tank> myTank =new ArrayList<Tank>();
-
 	//CLASS PROPERTIES
 	protected double xObus;
 	protected double yObus;
-	protected double vxObus;
-	protected double vyObus;
+	protected double vxObus;	//vitesse en x (unités / image)
+	protected double vyObus;	//vitesse en y (unités / image)
 	protected double rObus;
-	protected int player;
+	protected int player;		//identifiant du joueur qui a tiré
 	protected boolean life;
-	
+	protected int damage = ObusConstants.DAMAGE_Obus;
+	protected double craterRadius = ObusConstants.CRATER_Obus;
+	protected double hitHalfWidth = 450;	//zone de contact avec un tank
+	protected double hitHalfHeight = 400;
+
 	//CLASS INITIALIZER
 	Obus(double xObus, double yObus, double rObus, double vxObus, double vyObus,int pPlayer,boolean pLife) {
 		this.xObus = xObus;
@@ -29,19 +33,19 @@ public class Obus {
 		this.player=pPlayer;
 		this.life=pLife;
 	}
-	
+
 	//GETTERS
 	public double getYObus(){ // retourne la position en y du Obus
 		return yObus;
 	}
-	
+
 	public double getXObus(){ // retourne la position en x du Obus
 		return xObus;
 	}
 	public double getVYObus(){ // retourne la vitesse en y du Obus
 		return vyObus;
 	}
-	
+
 	public double getVXObus(){ // retourne la vitesse en x du Obus
 		return vxObus;
 	}
@@ -49,115 +53,32 @@ public class Obus {
 	public int getPlayerObus(){ // retourne l'ID du joueur qui tire un Obus
 		return player;
 	}
-	
+
 	//SETTERS
-	public void setXObus(double setXObus){ // d�placement du Obus
-		xObus=setXObus+xObus;
+	public void setXObus(double setXObus){ // positionne l'obus en x
+		xObus=setXObus;
 	}
-	public void setYObus(double setYObus){ // d�placement du Obus
-		yObus=setYObus+yObus;
-	}
-
-	public void Obus(double timestep,double gravity) { 		//afficher les Obus
-
-		StdDraw.setPenColor(Constants.ACTIONS_COLOR[this.player]);
-		
-		if (getPlayerObus()==0){ //obus joueur 1
-			//StdDraw.filledCircle(xObus, yObus, rObus); //dessine l'obus
-			xObus=xObus+ ObusConstants.SPEED_Obus;
-			//xObus=xObus + vxObus*timestep;
-			yObus=yObus -0.5*gravity*timestep*timestep + vyObus*timestep;
-			//StdDraw.show(80);
-		}
-		else if (getPlayerObus()==1){ //obus joueur 2
-
-			xObus=xObus - ObusConstants.SPEED_Obus;
-			yObus=yObus -0.5*gravity*timestep*timestep + vyObus*timestep;
-
-		}
-		vyObus=vyObus + gravity/timestep;
+	public void setYObus(double setYObus){ // positionne l'obus en y
+		yObus=setYObus;
 	}
 
-//	public void Missile(double timestep,double gravity) { 		//afficher les Obus
-//
-//		StdDraw.setPenColor(Constants.ACTIONS_COLOR[this.player]);
-//			//StdDraw.filledCircle(xObus, yObus, rObus); //dessine l'obus
-//			xObus=xObus + ObusConstants.SPEED_Obus;
-//			//xObus=xObus + vxObus*timestep;
-//			yObus=yObus -0.5*gravity*timestep*timestep + vyObus*timestep;
-//			//StdDraw.show(80);
-//
-//		vyObus=vyObus + gravity/timestep;
-//
-//	}
-	public void Mines() { 
-		//afficher les mines
+	//Trajectoire balistique : vitesse constante en x, la gravité agit sur y
+	public void move() {
+		xObus += vxObus;
+		yObus += vyObus;
+		vyObus -= Constants.GRAVITY;
 	}
 
-	public void Missile(double timestep, double gravity) {
-		myTank=Main.getListTank();	
-		// affiche missiles
-		StdDraw.setPenColor(Constants.ACTIONS_COLOR[this.player]);
-		
-		if (getPlayerObus()==0){ //obus joueur 1
-			
-			StdDraw.setPenColor(Constants.ACTIONS_COLOR[this.player]);
-			StdDraw.filledCircle(xObus, yObus, rObus); //dessine l'obus
-			for(int i=0;i < myTank.size();i++){
-				if (yObus<=myTank.get(i).getY()+6200){
-					xObus=xObus+ ObusConstants.SPEED_Obus;
-					//xObus=xObus + vxObus*timestep;
-					yObus=yObus -0.5*gravity*timestep*timestep + vyObus*timestep;
-					vyObus=vyObus + gravity/timestep;
-				}
-				else{
-					xObus=xObus;
-					yObus=yObus -0.5*gravity*timestep*timestep + vyObus*timestep;
-					vyObus = -800;
-				}
-			}
+	//Dessin : l'obus est orienté selon sa trajectoire
+	public void draw() {
+		double vxPx = vxObus * Constants.PX_X;
+		double vyPx = vyObus * Constants.PX_Y;
+		double angle = Math.toDegrees(Math.atan2(vyPx, vxPx));
+		String image = "obus_shr.png";
+		if (vxObus < 0) {	//l'image du joueur 2 regarde vers la gauche
+			image = "obus_shr2.png";
+			angle -= 180;
 		}
-		else if (getPlayerObus()==1){ //obus joueur 2
-			StdDraw.setPenColor(Constants.ACTIONS_COLOR[this.player]);
-			StdDraw.filledCircle(xObus, yObus, rObus); //dessine l'obus
-			for(int i=0;i < myTank.size();i++){
-				if (yObus<=myTank.get(i).getY()+6200){
-					xObus=xObus - ObusConstants.SPEED_Obus;
-					yObus=yObus -0.5*gravity*timestep*timestep + vyObus*timestep;
-					vyObus=vyObus + gravity/timestep;
-				}
-				else{
-					xObus=xObus;
-					yObus=yObus -0.5*gravity*timestep*timestep + vyObus*timestep;
-					vyObus = -800;
-				}
-			}
-		}
-		vyObus=vyObus + gravity/timestep;
+		StdDraw.picture(xObus, yObus, image, 300, 180, angle);
 	}
 }
-
-
-//ceci pose des mines
-//public void Obus(double timestep,double gravity) { 		//afficher les Obus
-//
-//	StdDraw.setPenColor(Constants.ACTIONS_COLOR[this.player]);
-//	
-//	vyObus=vyObus + gravity/timestep;
-//	for(int k=0;k<myTank.size();k++){
-//		if(k==0){
-//			//StdDraw.filledCircle(xObus, yObus, rObus); //dessine l'obus
-//			xObus=xObus + ObusConstants.SPEED_Obus;
-//			//xObus=xObus + vxObus*timestep;
-//			yObus=yObus -0.5*gravity*timestep*timestep + vyObus*timestep;
-//			//StdDraw.show(80);
-//		}
-//		else if (k==1){
-//			//StdDraw.filledCircle(xObus, yObus, rObus); //dessine l'obus
-//			xObus=xObus - ObusConstants.SPEED_Obus;
-//			//xObus=xObus + vxObus*timestep;
-//			yObus=yObus -0.5*gravity*timestep*timestep + vyObus*timestep;
-//			//StdDraw.show(80);
-//		}
-//	}
-//}
